@@ -1,0 +1,108 @@
+---
+description: Backend Rules — Java 21, Spring Boot, JPA, Security, DTO, Transaction 구현 규칙
+alwaysApply: false
+globs: backend/src/**/*.java,backend/build.gradle.kts,backend/src/main/resources/**/*.yml,backend/src/test/**/*.java
+---
+
+# Backend Rules
+
+## Purpose
+
+Backend Java/Spring Boot 코드를 수정할 때 적용한다.
+
+---
+
+## General Rules
+
+- Java 21과 Spring Boot 3.5 기준을 유지한다.
+- 기존 패키지 구조를 우선 사용한다.
+- 기존 공통 컴포넌트를 우선 재사용한다.
+- 불필요한 의존성 추가를 금지한다.
+- MyBatis, QueryDSL 등 새 DB 접근 기술은 승인 없이 도입하지 않는다.
+
+---
+
+## Controller Rules
+
+- `@RestController` 사용
+- 생성자 주입 사용
+- Request DTO에는 `@Valid` 적용
+- 인증 사용자는 `@AuthenticationPrincipal Long userId` 사용
+- Controller에는 비즈니스 로직을 작성하지 않는다.
+- Controller에서 Repository를 직접 호출하지 않는다.
+- Entity를 직접 반환하지 않는다.
+- Swagger 어노테이션은 기존 스타일을 따른다.
+
+---
+
+## Service Rules
+
+- 비즈니스 로직은 Service에서 처리한다.
+- Transaction 경계는 Service에서 관리한다.
+- 조회 전용 메서드는 가능하면 `@Transactional(readOnly = true)`를 검토한다.
+- 외부 API 호출을 Transaction 내부에 두지 않는다.
+- 파일 I/O와 DB 변경이 같이 있으면 실패 시 보상 처리를 검토한다.
+- 기존 `ResponseStatusException` 방식을 우선 사용한다.
+- 에러 메시지는 `MessageResolver`와 `MessageKeys`를 우선 사용한다.
+
+---
+
+## Repository Rules
+
+- `JpaRepository` 상속을 우선한다.
+- Repository에는 비즈니스 판단을 넣지 않는다.
+- Query는 목적이 명확해야 한다.
+- 성능 문제가 예상되면 fetch 전략, index, query plan 영향을 검토한다.
+- Native Query 도입 시 이유를 명시한다.
+
+---
+
+## Entity Rules
+
+- Entity를 API 응답으로 직접 반환하지 않는다.
+- Entity 변경 시 Flyway migration 필요 여부를 검토한다.
+- BaseEntity는 현재 없으므로 승인 없이 새로 만들지 않는다.
+- `@PrePersist`, `@PreUpdate` 등 기존 timestamp 패턴을 확인한다.
+- Cascade 변경은 삭제 영향 범위를 반드시 검토한다.
+
+---
+
+## DTO Rules
+
+- Request/Response DTO는 Java record를 우선 사용한다.
+- Response DTO는 `from()` 정적 팩토리 패턴을 우선 사용한다.
+- Validation은 Jakarta Validation을 사용한다.
+- DTO에 비즈니스 로직을 넣지 않는다.
+
+---
+
+## Exception & Message Rules
+
+- 기존 에러 응답 포맷 `{ "message": "..." }`를 유지한다.
+- 새로운 ApiResponse 공통 래퍼를 만들지 않는다.
+- 내부 예외 상세를 사용자 응답에 노출하지 않는다.
+- i18n 메시지 키를 추가할 경우 메시지 파일 반영 여부를 확인한다.
+
+---
+
+## Security Rules
+
+- 인증 필요 API에서 `userId` 검증을 누락하지 않는다.
+- 문서, 대화, 청크 등 사용자 소유 데이터는 반드시 현재 사용자 기준으로 제한한다.
+- JWT, Password, Secret을 로그에 남기지 않는다.
+- SecurityConfig 변경 시 공개 경로와 인증 경로 영향을 보고한다.
+- CORS 변경 시 프론트엔드 배포 주소 영향을 검토한다.
+
+---
+
+## Build & Test Rules
+
+가능한 경우 다음 명령을 검증한다.
+
+```bash
+cd backend
+./gradlew test
+./gradlew build
+```
+
+테스트가 없거나 실행할 수 없으면 이유와 대체 검증 방법을 보고한다.

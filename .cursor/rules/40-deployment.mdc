@@ -1,0 +1,118 @@
+---
+description: Deployment Rules — Docker, Compose, GitHub Actions, GHCR, 환경변수 변경 규칙
+alwaysApply: false
+globs: **/Dockerfile,**/docker-compose*.yml,**/.github/workflows/**,**/*.yml,**/*.yaml,**/.env.example,scripts/**
+---
+
+# Deployment Rules
+
+## Purpose
+
+Docker, Docker Compose, GitHub Actions, GHCR, 환경변수, 배포 스크립트 변경 시 적용한다.
+
+---
+
+## Core Rules
+
+- Secret을 코드에 하드코딩하지 않는다.
+- 운영 DB 접속 정보를 커밋하지 않는다.
+- 환경변수 이름 변경 시 모든 참조를 함께 확인한다.
+- 배포 설정 변경 시 롤백 방법을 보고한다.
+- Kubernetes는 현재 미사용이므로 승인 없이 설정을 추가하지 않는다.
+
+---
+
+## Docker Rules
+
+Dockerfile 변경 시 확인한다.
+
+- build context
+- multi-stage build 영향
+- image size
+- cache 활용
+- exposed port
+- healthcheck 필요 여부
+- non-root user 필요 여부
+- frontend nginx serving 영향
+
+---
+
+## Docker Compose Rules
+
+Compose 변경 시 확인한다.
+
+- service name
+- network
+- volume
+- port conflict
+- environment variable
+- dependency order
+- healthcheck
+- Redis/Kafka sidecar 영향
+- PostgreSQL 외부 호스팅 연결 영향
+
+---
+
+## GitHub Actions Rules
+
+Workflow 변경 시 확인한다.
+
+- backend/frontend 경로 구분
+- branch trigger
+- build/test 순서
+- image tag 전략
+- GHCR login
+- secret 참조
+- self-hosted runner 권한
+- 실패 시 배포 중단 여부
+
+---
+
+## Environment Variable Rules
+
+환경변수 변경 시 다음 파일을 함께 확인한다.
+
+- `.env.example`
+- `application-*.yml`
+- `docker-compose*.yml`
+- GitHub Actions workflow
+- 배포 서버 secret 설정
+- README 또는 deployment 문서
+
+민감정보 예시:
+
+- `JWT_SECRET`
+- `DB_PASSWORD`
+- `OPENAI_API_KEY`
+
+민감정보는 로그에 출력하지 않는다.
+
+---
+
+## Deployment Safety Rules
+
+- DB migration이 포함되면 배포 순서와 롤백 가능성을 검토한다.
+- 프론트/백엔드 API 계약 변경이 같이 있으면 배포 순서를 검토한다.
+- health check 실패 시 영향 범위를 보고한다.
+- 운영 중단 가능성이 있으면 사용자에게 먼저 알린다.
+
+---
+
+## Verification Commands
+
+가능하면 다음을 검증한다.
+
+```bash
+# backend
+cd backend
+./gradlew build
+
+docker build -t rag-doc-backend:test .
+
+# frontend
+cd frontend
+npm run build
+docker build -t rag-doc-frontend:test .
+```
+
+실행 불가 시 이유와 대체 검증 방법을 보고한다.

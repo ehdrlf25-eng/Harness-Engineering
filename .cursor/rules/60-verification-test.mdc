@@ -1,0 +1,262 @@
+---
+description: Verification & Test Rules — 소스코드 검증, 테스트, 빌드, 품질, 보안, 성능 검증 규칙
+alwaysApply: false
+globs: backend/src/**/*.{java,kt},backend/src/test/**/*.{java,kt},backend/build.gradle.kts,frontend/src/**/*.{ts,tsx,js,jsx},frontend/package.json,frontend/vite.config.*,frontend/tsconfig*.json
+---
+
+# Verification & Test Rules
+
+## Purpose
+
+이 파일은 코드 변경 후 반드시 수행해야 하는 소스코드 검증 및 테스트 기준을 정의한다.
+작업 완료는 구현이 끝난 시점이 아니라, 검증 결과를 보고한 시점이다.
+
+English summary:
+
+- Do not mark work complete without verification.
+- Run relevant tests and builds whenever possible.
+- Never claim a check passed if it was not actually executed.
+- If a check cannot be executed, report the reason and provide exact commands for the user.
+
+---
+
+## Core Verification Principles
+
+- 검증 없이 완료로 판단하지 않는다.
+- 실행하지 않은 테스트를 PASS로 보고하지 않는다.
+- 실패한 테스트를 무시하지 않는다.
+- 변경 범위와 무관한 대규모 리팩토링으로 테스트 실패를 숨기지 않는다.
+- 테스트 실패 원인을 수정하지 못하면 실패 내용과 원인을 보고한다.
+- 빌드, 테스트, 보안, 성능 영향 중 하나라도 확인하지 못한 항목은 `NOT RUN` 또는 `NEEDS REVIEW`로 표시한다.
+
+---
+
+## Verification Scope by Change Type
+
+### Documentation-only Change
+
+문서 또는 주석만 수정한 경우:
+
+- Markdown/HTML 문법 확인
+- 링크 경로 확인
+- 코드와 문서 내용 충돌 여부 확인
+- 빌드 영향 없음 여부 보고
+
+### Backend Code Change
+
+Backend Java/Spring 코드 변경 시:
+
+- 컴파일 확인
+- 관련 단위 테스트 실행
+- 관련 통합 테스트 실행 가능 여부 확인
+- 트랜잭션, 권한, 예외 처리 영향 확인
+- JPA Query / N+1 / Lazy Loading 영향 확인
+- Flyway 변경 여부 확인
+
+### Frontend Code Change
+
+Frontend React/TypeScript 코드 변경 시:
+
+- TypeScript 타입 오류 확인
+- Vite build 확인
+- 기존 컴포넌트 영향 확인
+- API 계약 변경 여부 확인
+- 인증 토큰/라우팅 영향 확인
+- 브라우저 런타임 오류 가능성 확인
+
+### Database Change
+
+DB/Flyway 변경 시:
+
+- 기존 migration 수정 여부 확인
+- 신규 migration 번호 충돌 확인
+- Entity와 DB schema 일치 여부 확인
+- 인덱스/제약조건/외래키 영향 확인
+- 데이터 손실 가능성 확인
+- Rollback 또는 복구 방안 보고
+
+### Kafka / Redis Change
+
+Kafka 또는 Redis 변경 시:
+
+- Kafka는 현재 애플리케이션 미연동 상태임을 확인
+- 신규 의존성, Topic, Producer, Consumer, Retry, DLQ 필요 여부 확인
+- Redis Cache Name, Key, TTL, Serializer 변경 영향 확인
+- 사용자별 데이터 캐시 키에 `userId`가 포함되는지 확인
+- 캐시 무효화 정책 확인
+
+---
+
+## Recommended Commands
+
+실제 프로젝트에 해당 명령이 존재하는지 먼저 확인한다.
+명령이 없으면 임의로 생성하지 말고 `NOT AVAILABLE`로 보고한다.
+
+### Backend
+
+```bash
+cd backend
+./gradlew test
+./gradlew build
+```
+
+Windows 환경이면 다음을 사용한다.
+
+```bat
+cd backend
+gradlew.bat test
+gradlew.bat build
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm run build
+npm run lint
+npm test
+```
+
+단, `package.json`에 해당 script가 없으면 실행하지 말고 없다고 보고한다.
+
+### Docker / Deployment
+
+Docker 또는 배포 설정 변경 시:
+
+```bash
+docker compose config
+docker compose build
+```
+
+Compose 파일 위치가 다르면 실제 파일 위치 기준으로 명령을 조정한다.
+
+---
+
+## Backend Test Rules
+
+### Unit Test
+
+다음 케이스를 우선 검토한다.
+
+- 정상 케이스
+- 예외 케이스
+- Null / Empty 케이스
+- Boundary 케이스
+- 권한 없는 사용자 케이스
+- 잘못된 입력값 케이스
+
+### Integration Test
+
+다음 변경에는 통합 테스트 필요 여부를 반드시 검토한다.
+
+- Controller API 변경
+- Security/JWT 변경
+- Repository/JPA Query 변경
+- Transaction 변경
+- Flyway migration 변경
+- Redis Cache 변경
+- Kafka Producer/Consumer 도입
+
+현재 프로젝트에서 Testcontainers, `@WebMvcTest`가 없으면 무리하게 도입하지 않는다.
+필요 시 도입 이유와 영향 범위를 먼저 보고한다.
+
+### Transaction Verification
+
+Service 레이어 변경 시 확인한다.
+
+- `@Transactional` 위치가 적절한가
+- Read-only 트랜잭션이 가능한가
+- 트랜잭션 범위가 과도하게 넓지 않은가
+- 예외 발생 시 Rollback이 필요한가
+- 외부 API/LLM 호출이 트랜잭션 안에 들어가지 않는가
+
+---
+
+## Frontend Test Rules
+
+- `any` 사용을 피한다.
+- API Response 타입과 실제 Backend DTO가 일치하는지 확인한다.
+- 인증 필요 API 호출 시 토큰 처리 방식이 기존 패턴과 일치하는지 확인한다.
+- 라우팅 변경 시 기존 경로 접근 영향 여부를 확인한다.
+- 전역 상태 또는 공통 API 클라이언트 변경 시 Regression 위험을 보고한다.
+- 테스트 인프라가 없으면 새 테스트 도구를 임의 도입하지 않고 필요성을 보고한다.
+
+---
+
+## Security Verification
+
+코드 변경 후 다음 항목을 확인한다.
+
+- 인증 누락
+- 권한 검증 누락
+- 사용자 소유 리소스 검증 누락
+- SQL Injection
+- XSS
+- CSRF
+- Path Traversal
+- Command Injection
+- 민감정보 로그 출력
+- Secret 하드코딩
+- 에러 응답에 내부 정보 노출
+
+RAG/문서 기능에서는 특히 다음을 확인한다.
+
+- 다른 사용자의 문서가 검색 결과에 섞이지 않는가
+- 문서 조회/삭제/채팅 생성 전 `userId` 기반 소유권 검증이 있는가
+- LLM 응답 생성 전 접근 가능한 문서만 사용되는가
+
+---
+
+## Performance Verification
+
+다음 항목을 확인한다.
+
+- N+1 Query 가능성
+- 불필요한 DB 조회
+- 불필요한 API 호출
+- 중복 Embedding 생성
+- 대용량 PDF 처리 시 메모리 증가
+- Vector Search 인덱스 영향
+- Redis 캐시 적용 또는 무효화 필요성
+- Kafka 도입 시 Producer/Consumer 병목 가능성
+- Transaction 범위 과다
+
+성능 영향이 예상되면 측정 방법 또는 추가 확인 대상을 보고한다.
+
+---
+
+## Verification Report Format
+
+작업 완료 보고 시 아래 형식을 사용한다.
+
+```text
+## Verification Report
+- Backend Build: PASS / FAIL / NOT RUN / NOT AVAILABLE
+- Backend Test: PASS / FAIL / NOT RUN / NOT AVAILABLE
+- Frontend Build: PASS / FAIL / NOT RUN / NOT AVAILABLE
+- Frontend Test: PASS / FAIL / NOT RUN / NOT AVAILABLE
+- Lint / Type Check: PASS / FAIL / NOT RUN / NOT AVAILABLE
+- Security Review: PASS / FAIL / NEEDS REVIEW
+- Performance Review: PASS / FAIL / NEEDS REVIEW
+- Regression Risk: LOW / MEDIUM / HIGH
+- Commands Run:
+- Failed Checks:
+- Not Run Reason:
+- Remaining Risks:
+```
+
+---
+
+## Completion Gate
+
+다음 중 하나라도 해당하면 완료로 보고하지 않는다.
+
+- 컴파일 실패
+- 관련 테스트 실패
+- 타입 체크 실패
+- 인증/권한 누락 가능성 존재
+- DB migration 충돌 가능성 존재
+- 사용자 데이터 노출 가능성 존재
+- 실행하지 않은 검증을 PASS로 표기한 경우
+
+검증을 실행할 수 없는 환경이면 완료 대신 `구현 완료, 검증 미실행`으로 보고하고 사용자가 실행할 명령을 제공한다.

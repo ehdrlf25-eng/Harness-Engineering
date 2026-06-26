@@ -1,0 +1,102 @@
+---
+description: Redis Rules — Cache, TTL, Key, Eviction, Invalidation, 장애 대응 규칙
+alwaysApply: false
+globs: **/*redis*,**/*Redis*,**/redis/**,**/cache/**,backend/src/main/resources/**/*.yml
+---
+
+# Redis Rules
+
+## Current State
+
+현재 Redis는 Spring Cache 기반 사용자 캐시에만 사용한다.
+
+- Cache Name: `user`
+- Cache Key: `#userId`
+- Value: `UserResponse`
+- TTL: `app.cache.user-ttl`, 기본 30분
+- Null caching 비활성
+- Pub/Sub 미사용
+- Lock 미사용
+
+새로운 Cache Name, Key Prefix, TTL, Serializer를 추가하려면 기존 `CacheConfig`와 충돌 여부를 확인한다.
+
+---
+
+## Core Rules
+
+- Redis는 캐시로 사용한다.
+- 데이터 정합성의 기준은 DB다.
+- 재생성 가능한 데이터만 캐싱한다.
+- Redis 장애 시 서비스 영향과 fallback을 검토한다.
+- 사용자별 데이터 캐싱 시 key에 userId 또는 소유 범위가 반드시 반영되어야 한다.
+- Redis에 원본 데이터 기준을 두지 않는다.
+
+---
+
+## Cache Key Rules
+
+새 캐시 추가 시 다음을 정의한다.
+
+- Cache Name
+- Key Format
+- 포함해야 할 식별자
+- userId 포함 여부
+- TTL
+- Eviction 조건
+- Invalidation 조건
+- Value serializer
+
+Key 충돌 가능성을 반드시 검토한다.
+
+---
+
+## TTL Rules
+
+- TTL은 비즈니스 신선도 기준으로 정한다.
+- 너무 긴 TTL로 사용자 정보가 오래 남지 않도록 한다.
+- TTL 변경 시 stale data 가능성을 검토한다.
+- TTL 없는 캐시는 승인 없이 도입하지 않는다.
+
+---
+
+## Invalidation Rules
+
+데이터 변경 시 캐시 무효화가 필요한지 확인한다.
+
+- 사용자 정보 변경
+- 권한 변경
+- 문서 상태 변경
+- 삭제 작업
+- 관련 Entity 변경
+
+캐시 무효화 누락으로 권한/데이터 불일치가 생기지 않아야 한다.
+
+---
+
+## Redis Lock Rules
+
+현재 Redis Lock은 사용하지 않는다.
+도입이 필요하면 먼저 다음을 보고한다.
+
+- Lock 대상
+- Lock key
+- Timeout
+- Deadlock 방지
+- 실패 시 처리
+- DB transaction과의 관계
+
+승인 없이 Redis Lock을 도입하지 않는다.
+
+---
+
+## Validation Checklist
+
+Redis 변경 시 확인한다.
+
+- TTL 적절성
+- Key 충돌 가능성
+- 사용자 데이터 격리
+- 캐시 무효화 전략
+- 캐시 불일치 가능성
+- Redis 장애 시 영향
+- Serializer 호환성

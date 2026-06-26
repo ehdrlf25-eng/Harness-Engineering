@@ -1,0 +1,84 @@
+---
+description: Frontend Rules — React, TypeScript, Vite, Tailwind 구현 규칙
+alwaysApply: false
+globs: frontend/src/**/*.{ts,tsx,js,jsx},frontend/package.json,frontend/vite.config.*,frontend/tailwind.config.*
+---
+
+# Frontend Rules
+
+## Purpose
+
+Frontend React/TypeScript 코드를 수정할 때 적용한다.
+
+---
+
+## General Rules
+
+- React 19, TypeScript, Vite 기준을 유지한다.
+- 기존 컴포넌트와 폴더 구조를 우선 재사용한다.
+- 불필요한 상태관리 라이브러리를 추가하지 않는다.
+- 불필요한 UI 라이브러리를 추가하지 않는다.
+- 기존 API 호출 방식과 인증 토큰 처리 방식을 유지한다.
+
+---
+
+## Component Rules
+
+- 컴포넌트는 명확한 책임을 가진다.
+- 페이지 컴포넌트와 재사용 컴포넌트를 구분한다.
+- 중복 UI는 기존 컴포넌트 재사용을 우선한다.
+- 불필요한 props drilling이 커지면 기존 구조를 확인한 뒤 개선안을 제시한다.
+- 렌더링 중 부작용을 만들지 않는다.
+
+---
+
+## TypeScript Rules
+
+- `any` 사용을 지양한다.
+- API Request/Response 타입을 명확히 정의한다.
+- null/undefined 가능성을 명확히 처리한다.
+- 타입 에러를 우회하기 위한 강제 캐스팅을 남발하지 않는다.
+
+---
+
+## API Integration Rules
+
+- API base URL 처리 방식을 기존 방식에 맞춘다.
+- Bearer Token 처리 방식을 임의로 변경하지 않는다.
+- 인증 실패 처리 흐름을 변경하면 영향 범위를 보고한다.
+- Backend API 계약 변경이 필요하면 먼저 설계와 승인 요청을 한다.
+
+---
+
+## Routing Rules
+
+- react-router-dom 7 기준을 유지한다.
+- 기존 라우팅 구조를 확인한 뒤 변경한다.
+- 보호 라우트 또는 인증 라우트 변경 시 로그인/로그아웃 흐름 영향을 검토한다.
+
+---
+
+## Styling Rules
+
+- Tailwind CSS 기존 스타일 패턴을 유지한다.
+- 전역 CSS 변경은 영향 범위를 보고한다.
+- 접근성 기본 요소를 고려한다.
+  - label
+  - button type
+  - keyboard interaction
+  - aria 속성 필요 여부
+
+---
+
+## Build & Test Rules
+
+가능한 경우 다음 명령을 검증한다.
+
+```bash
+cd frontend
+npm install
+npm run build
+npm run lint
+```
+
+프로젝트에 테스트가 없으면 테스트 부재를 보고하고 수동 검증 방법을 제시한다.

@@ -1,0 +1,90 @@
+---
+description: RAG/AI Rules — 문서 수집, 청킹, 임베딩, 검색, LLM Provider 변경 규칙
+alwaysApply: false
+globs: backend/src/main/java/**/rag/**,backend/src/main/java/**/document/**,backend/src/main/resources/**/*.yml
+---
+
+# RAG / AI Rules
+
+## Purpose
+
+RAG, PDF 처리, Chunking, Embedding, Vector Search, LLM Provider 변경 시 적용한다.
+
+---
+
+## Core Rules
+
+- 검색 대상은 반드시 현재 사용자 소유 문서로 제한한다.
+- 사용자 간 문서, 청크, 대화 데이터가 섞이면 안 된다.
+- Chunking, Embedding, Retrieval 변경은 검색 품질과 성능 영향을 함께 검토한다.
+- Provider 변경은 Ollama/OpenAI 양쪽 구현 일관성을 확인한다.
+- Mock provider/test profile 영향도 확인한다.
+
+---
+
+## Document Ingestion Rules
+
+- 현재 PDF만 지원한다.
+- 파일 확장자와 content validation을 확인한다.
+- 대용량 PDF 처리 시 메모리 사용량과 timeout을 검토한다.
+- PDF parsing 실패 시 DB 상태와 파일 상태의 일관성을 검토한다.
+- 파일 저장/삭제와 DB 트랜잭션의 실패 보상 전략을 확인한다.
+
+---
+
+## Chunking Rules
+
+- Chunking 전략 변경 시 기존 문서 재처리 필요 여부를 보고한다.
+- SemanticChunkingService, SectionChunkingService, ParentChild 구조 영향을 확인한다.
+- chunk size, overlap, heading detection 변경은 검색 품질 영향이 크므로 근거를 제시한다.
+- 기존 chunk 데이터와 새 chunk 데이터가 섞일 가능성을 검토한다.
+
+---
+
+## Embedding Rules
+
+- Embedding dimension은 현재 768 기준이다.
+- dimension 변경은 기존 vector 데이터와 pgvector column/index 마이그레이션 없이는 금지한다.
+- Provider별 embedding 결과 차이를 고려한다.
+- embedding 실패 시 재시도/부분 실패/롤백 기준을 검토한다.
+
+---
+
+## Retrieval Rules
+
+- Hybrid Search, RRF, Reranker, Parent Expansion 변경 시 결과 품질과 성능을 함께 검토한다.
+- Retrieval query에는 사용자 소유권 필터가 반드시 포함되어야 한다.
+- Top-K, score threshold 변경은 근거를 제시한다.
+- 검색 결과에 원문 일부를 포함할 때 민감정보 노출 가능성을 검토한다.
+
+---
+
+## LLM Provider Rules
+
+- Ollama 기본 설정을 임의로 제거하지 않는다.
+- OpenAI 대안 설정 변경 시 secret 관리와 비용 영향을 검토한다.
+- Provider interface를 우선 유지한다.
+- provider별 timeout, retry, error handling 일관성을 확인한다.
+- prompt 변경 시 injection 위험과 출력 안정성을 검토한다.
+
+---
+
+## Security Rules
+
+- 문서 접근은 userId 기준으로 제한한다.
+- 다른 사용자의 documentId, conversationId 접근을 허용하지 않는다.
+- RAG 응답 생성 전 문서 소유권을 검증한다.
+- Prompt Injection으로 시스템 정책이나 타 사용자 데이터가 노출되지 않도록 검토한다.
+
+---
+
+## Test Rules
+
+가능하면 다음을 검증한다.
+
+- PDF 업로드 성공/실패
+- chunk 생성 결과
+- embedding provider mock
+- vector search 결과 필터링
+- 사용자별 문서 격리
+- LLM provider 실패 처리

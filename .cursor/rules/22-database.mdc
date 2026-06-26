@@ -1,0 +1,91 @@
+---
+description: Database Rules — JPA, Flyway, PostgreSQL, pgvector 변경 규칙
+alwaysApply: false
+globs: backend/src/main/resources/db/migration/**,backend/src/**/*.java,backend/src/main/resources/**/*.yml,scripts/**/*.sql
+---
+
+# Database Rules
+
+## Purpose
+
+DB, JPA Entity, Repository, Flyway migration, PostgreSQL, pgvector 변경 시 적용한다.
+
+---
+
+## Core Rules
+
+- 데이터 정합성을 우선한다.
+- 기존 Entity와 테이블을 우선 활용한다.
+- 기존 migration 파일은 수정하지 않는다.
+- 새 DB 변경은 신규 Flyway migration 파일로 작성한다.
+- `ddl-auto: validate` 기준을 유지한다.
+- 운영 데이터 영향이 있는 변경은 반드시 영향 범위와 롤백 방안을 보고한다.
+
+---
+
+## Flyway Rules
+
+- 기존 `V1~Vn` 파일 수정 금지
+- 신규 파일명 형식 유지: `V{number}__description.sql`
+- migration 순서 충돌 확인
+- DDL 변경과 DML 보정이 함께 있으면 실행 시간과 실패 시 상태를 검토
+- destructive change는 사용자 승인 없이 금지
+  - drop table
+  - drop column
+  - truncate
+  - data overwrite
+
+---
+
+## Entity Change Rules
+
+Entity 변경 시 다음을 확인한다.
+
+- Flyway migration 필요 여부
+- 기존 데이터 null 가능성
+- 기본값 필요 여부
+- unique constraint 영향
+- FK/Cascade 영향
+- index 필요 여부
+- API/DTO 영향
+- 테스트 데이터 영향
+
+---
+
+## Index Rules
+
+인덱스 추가 전 반드시 근거를 제시한다.
+
+- 사용되는 query
+- where/order/join 조건
+- 예상 데이터량
+- 쓰기 성능 영향
+- 중복 인덱스 여부
+
+---
+
+## Transaction & Lock Rules
+
+- Transaction 범위 최소화
+- 외부 API 호출을 Transaction 내부에 두지 않음
+- 동시성 문제가 가능한 경우 unique constraint, optimistic lock, retry 필요 여부 검토
+- 불필요한 pessimistic lock 금지
+- 대량 update/delete는 batch 또는 제한 조건 검토
+
+---
+
+## pgvector Rules
+
+- Embedding dimension 변경 금지. 필요하면 마이그레이션 계획을 먼저 제시한다.
+- vector column, HNSW index 변경 시 검색 품질과 성능 영향을 검토한다.
+- cosine/euclidean 등 distance metric 변경 시 기존 query와 index 영향을 확인한다.
+- InMemoryVectorStore와 PgVectorStore 결과 일관성을 확인한다.
+
+---
+
+## Query Rules
+
+- N+1 Query 가능성을 확인한다.
+- Native Query는 이유와 대체안을 제시한다.
+- 대량 조회 API는 pagination 부재 영향을 검토한다.
+- 사용자 데이터 조회는 반드시 `userId` 필터를 확인한다.
